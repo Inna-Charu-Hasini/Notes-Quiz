@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduQuiz - AI Powered Learning Platform</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.9.179/pdf.min.js"></script>
+    <!-- OCR and archive libraries for image/ppt processing -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@2.1.4/dist/tesseract.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        /* quiz question styling */
+        .question-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(100, 200, 255, 0.3);
+            border-radius: 15px;
+            padding: 30px;
+            margin: 30px auto;
+            max-width: 800px;
+            color: #fff;
+        }
+        .question-text {
+            font-size: 1.4em;
+            margin-bottom: 20px;
+        }
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .option-btn {
+            padding: 15px 20px;
+            border: 2px solid rgba(100, 200, 255, 0.3);
+            background: rgba(255, 255, 255, 0.05);
+            color: #fff;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: left;
+            font-size: 1em;
+        }
+        .option-btn:hover {
+            border-color: rgba(100, 200, 255, 0.8);
+            background: rgba(100, 200, 255, 0.1);
+        }
+        .option-btn.correct {
+            border-color: #2ecc71;
+            background: rgba(46, 204, 113, 0.2);
+        }
+        .option-btn.incorrect {
+            border-color: #e74c3c;
+            background: rgba(231, 76, 60, 0.2);
+        }
+        .ai-buddy {
+            background: rgba(100, 200, 255, 0.1);
+            border-left: 4px solid #00bcd4;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 8px;
+            font-style: italic;
+        }
+    
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Animated Background */
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 20% 50%, rgba(255,255,255,0.05) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 80%, rgba(255,255,255,0.05) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+            animation: pulse 4s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 0.8; }
+        }
+
+        /* Page visibility */
+        .page {
+            display: none;
+            min-height: 100vh;
+            position: relative;
+            z-index: 1;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        /* Login Page */
+        .login-body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .login-container {
+            width: 100%;
+            max-width: 450px;
+            padding: 20px;
+            z-index: 1;
+            position: relative;
+        }
+
+        .login-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 30px;
+            padding: 50px 40px;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.5);
+            animation: slideUp 0.8s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        @keyframes slideUp {
+            0% {
+                opacity: 0;
+                transform: translateY(50px) scale(0.9);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 15px;
+            justify-content: center;
+        }
+
+        .logo i {
+            font-size: 50px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo h1 {
+            font-size: 40px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: #888;
+            margin-bottom: 40px;
+            text-align: center;
+            font-size: 16px;
+            letter-spacing: 1px;
+        }
+
+        .input-group {
+            position: relative;
+            margin-bottom: 25px;
+        }
+
+        .input-group i {
+            position: absolute;
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #667eea;
+            font-size: 18px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 18px 20px 18px 55px;
+            border: 2px solid #e0e0e0;
+            border-radius: 15px;
+            font-size: 16px;
+            transition: all 0.3s;
+            background: rgba(255,255,255,0.9);
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 18px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 15px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.3s;
+            position: relative;
+        }
+        /* general button styles used throughout app */
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #fff;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102,126,234,0.3);
+        }
+        .btn-secondary {
+            background: transparent;
+            border: 2px solid #667eea;
+            color: #667eea;
+        }
+        .btn-secondary:hover {
+            background: rgba(102,126,234,0.1);
+        }
+        .next-button {
+            font-size: 1.1em;
+            padding: 12px 35px;
+        }
+        .hint-button {
+            font-size: 0.9em;
+            padding: 8px 20px;
+        }
+            overflow: hidden;
+        }
+
+        .login-btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .login-btn:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .login-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 30px rgba(102, 126, 234, 0.4);
+        }
+
+        .login-footer {
+            margin-top: 25px;
+            text-align: center;
+            color: #888;
+            font-size: 14px;
+        }
+
+        /* Navigation */
+        .navbar {
+            background: rgba(26, 26, 46, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 20px 50px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 30px rgba(0,0,0,0.3);
+            position: relative;
+            z-index: 100;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .nav-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #fff, #a5b4fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-items {
+            display: flex;
+            align-items: center;
+            gap: 30px;
+        }
+
+        .progress-icon {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            padding: 12px 25px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            transition: all 0.3s;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .progress-icon:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: white;
+            background: rgba(255,255,255,0.1);
+            padding: 8px 20px;
+            border-radius: 12px;
+        }
+
+        .user-profile i {
+            font-size: 32px;
+            color: #a5b4fc;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: rgba(26, 26, 46, 0.95);
+            border-radius: 30px;
+            padding: 40px;
+            max-width: 600px;
+            width: 90%;
+            animation: modalSlide 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 30px 60px rgba(0,0,0,0.5);
+        }
+        .full-screen-modal .modal-content {
+            max-width: none;
+            width: 100%;
+            height: 100%;
+            border-radius: 0;
+            padding: 60px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            text-align: center;
+        }
+        .user-details-body p {
+            font-size: 1.3em;
+            margin: 15px 0;
+        }
+
+        @keyframes modalSlide {
+            0% {
+                opacity: 0;
+                transform: translateY(-50px) scale(0.9);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .modal-header h2 {
+            color: white;
+            font-size: 28px;
+        }
+
+        .close {
+            font-size: 35px;
+            cursor: pointer;
+            color: #888;
+            transition: color 0.3s;
+        }
+
+        .close:hover {
+            color: #fff;
+        }
+
+        .performance-stats {
+            display: flex;
+            align-items: center;
+            gap: 40px;
+            flex-wrap: wrap;
+        }
+
+        .stat-circle {
+            position: relative;
+        }
+
+        .circular-progress {
+            width: 180px;
+            height: 180px;
+            border-radius: 50%;
+            background: conic-gradient(#667eea 306deg, #2d2d4a 0deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .value-container {
+            width: 150px;
+            height: 150px;
+            background: #1a1a2e;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            font-weight: 700;
+            color: #667eea;
+            border: 2px solid rgba(255,255,255,0.1);
+        }
+
+        .stat-details {
+            flex: 1;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            color: white;
+            font-size: 18px;
+        }
+
+        .stat-item i {
+            color: #667eea;
+            font-size: 24px;
+        }
+
+        /* Home Main */
+        .home-main {
+            padding: 50px;
+            position: relative;
+            z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .welcome-section {
+            text-align: center;
+            margin-bottom: 60px;
+        }
+
+        .welcome-section h1 {
+            font-size: 48px;
+            color: white;
+            margin-bottom: 15px;
+            text-shadow: 0 0 20px rgba(102, 126, 234, 0.5);
+        }
+
+        .highlight {
+            background: linear-gradient(135deg, #ffd700, #ffa500);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 700;
+        }
+
+        .welcome-section p {
+            color: rgba(255,255,255,0.8);
+            font-size: 20px;
+        }
+
+        /* Difficulty Cards */
+        .difficulty-section {
+            margin-bottom: 50px;
+        }
+
+        .difficulty-section h2 {
+            color: white;
+            text-align: center;
+            margin-bottom: 40px;
+            font-size: 32px;
+        }
+
+        .difficulty-cards {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            flex-wrap: wrap;
+        }
+
+        .difficulty-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            padding: 40px 30px;
+            border-radius: 30px;
+            text-align: center;
+            cursor: pointer;
+            width: 250px;
+            transition: all 0.4s;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+
+        .difficulty-card:hover {
+            transform: translateY(-15px) scale(1.05);
+            border-color: #667eea;
+            box-shadow: 0 30px 60px rgba(102, 126, 234, 0.3);
+        }
+
+        .difficulty-card.selected {
+            border: 3px solid #ffd700;
+            transform: scale(1.1);
+            box-shadow: 0 0 30px #ffd700;
+        }
+
+        .difficulty-card i {
+            font-size: 60px;
+            margin-bottom: 20px;
+        }
+
+        .difficulty-card[data-level="easy"] i {
+            color: #4caf50;
+        }
+
+        .difficulty-card[data-level="medium"] i {
+            color: #ff9800;
+        }
+
+        .difficulty-card[data-level="hard"] i {
+            color: #f44336;
+        }
+
+        .difficulty-card h3 {
+            color: white;
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+
+        .difficulty-card p {
+            color: rgba(255,255,255,0.7);
+        }
+
+        /* Upload Section */
+        .upload-section {
+            max-width: 700px;
+            margin: 0 auto;
+            text-align: center;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .upload-section h2 {
+            color: white;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        .upload-area {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 2px dashed #667eea;
+            border-radius: 30px;
+            padding: 60px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .upload-area:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: #ffd700;
+            transform: scale(1.02);
+        }
+
+        .upload-area i {
+            font-size: 70px;
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .upload-area p {
+            color: white;
+            font-size: 18px;
+            margin-bottom: 25px;
+        }
+
+        .browse-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 12px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .browse-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .file-info {
+            margin-top: 25px;
+            padding: 25px;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .file-info i {
+            font-size: 40px;
+            color: #f44336;
+        }
+
+        .file-info span {
+            color: white;
+            font-size: 16px;
+            flex: 1;
+            margin-left: 15px;
+        }
+
+        .generate-quiz-btn {
+            background: linear-gradient(135deg, #4caf50, #45a049);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .generate-quiz-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(76, 175, 80, 0.4);
+        }
+
+        .ai-success {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(76, 175, 80, 0.2);
+            border: 1px solid #4caf50;
+            border-radius: 10px;
+            color: #4caf50;
+            animation: slideDown 0.3s ease;
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Quiz Page */
+        .quiz-main {
+            padding: 30px;
+            position: relative;
+            z-index: 1;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .quiz-header {
+            background: rgba(26, 26, 46, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .quiz-progress {
+            height: 12px;
+            background: #2d2d4a;
+            border-radius: 6px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            transition: width 0.5s ease;
+            border-radius: 6px;
+        }
+
+        .quiz-stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: white;
+        }
+
+        .score-display, .question-counter, .power-ups {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 20px;
+            padding: 10px 20px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+        }
+
+        .score-display i {
+            color: #ffd700;
+        }
+
+        .power-ups i {
+            color: #ff9800;
+        }
+
+        .quiz-container {
+            background: rgba(26, 26, 46, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 30px;
+            padding: 50px;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+
+        .question-container h2 {
+            color: white;
+            font-size: 28px;
+            margin-bottom: 40px;
+            line-height: 1.5;
+        }
+
+        .options-container {
+            display: grid;
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+
+        .option {
+            background: rgba(255,255,255,0.05);
+            padding: 20px 25px;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+            color: white;
+            font-size: 18px;
+        }
+
+        .option:hover {
+            background: rgba(255,255,255,0.1);
+            transform: translateX(15px);
+            border-color: #667eea;
+        }
+
+        .option.selected {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-color: #ffd700;
+        }
+
+        .option.correct {
+            background: #4caf50;
+            animation: correct 0.5s ease;
+        }
+
+        @keyframes correct {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .option.incorrect {
+            background: #f44336;
+            animation: shake 0.5s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        .explanation-box {
+            background: rgba(33, 150, 243, 0.1);
+            border-left: 4px solid #2196f3;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+        }
+
+        .explanation-box h4 {
+            color: #2196f3;
+            font-size: 20px;
+            margin-bottom: 10px;
+        }
+
+        .explanation-box p {
+            color: white;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+
+        .quiz-controls {
+            display: flex;
+            gap: 20px;
+        }
+
+        .hint-btn, .next-btn {
+            padding: 15px 35px;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .hint-btn {
+            background: #ff9800;
+            color: white;
+            flex: 1;
+        }
+
+        .hint-btn:hover {
+            background: #f57c00;
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(255, 152, 0, 0.4);
+        }
+
+        .next-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            flex: 2;
+        }
+
+        .next-btn:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .next-btn:disabled {
+            background: #555;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        /* AI Assistant */
+        .ai-assistant {
+            position: fixed;
+            bottom: 40px; /* lifted up a bit */
+            right: 30px;
+            width: 300px;
+            background: linear-gradient(135deg, #2c3e50, #4ca1af); /* cooler gradient background */
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            z-index: 1000;
+            overflow: hidden;
+        }
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .assistant-header {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+        }
+
+        .assistant-header i {
+            font-size: 24px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .assistant-header h3 {
+            flex: 1;
+            font-size: 18px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .minimize-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            transition: transform 0.3s;
+        }
+
+        .minimize-btn:hover {
+            transform: scale(1.2);
+        }
+
+        .assistant-content {
+            padding: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .assistant-message {
+            background: rgba(255,255,255,0.05);
+            padding: 15px;
+            border-radius: 15px;
+            margin-bottom: 15px;
+        }
+
+        .assistant-message p {
+            color: white;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .assistant-message i {
+            color: #ffd700;
+            margin-right: 8px;
+        }
+
+        /* Results Modal */
+        .results-modal {
+            text-align: center;
+        }
+
+        .final-score {
+            margin: 40px 0;
+        }
+
+        .score-number {
+            font-size: 80px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: block;
+            line-height: 1;
+        }
+
+        .score-label {
+            font-size: 24px;
+            color: rgba(255,255,255,0.7);
+        }
+
+        .results-details {
+            margin: 40px 0;
+        }
+
+        .result-item {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            color: white;
+            font-size: 20px;
+        }
+
+        .result-item i.correct {
+            color: #4caf50;
+            font-size: 28px;
+        }
+
+        .result-item i.incorrect {
+            color: #f44336;
+            font-size: 28px;
+        }
+
+        .result-item i.power {
+            color: #ff9800;
+            font-size: 28px;
+        }
+
+        .performance-message {
+            background: rgba(76, 175, 80, 0.2);
+            padding: 20px;
+            border-radius: 15px;
+            color: #4caf50;
+            font-size: 18px;
+            margin-bottom: 40px;
+            border: 1px solid #4caf50;
+        }
+
+        .home-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 12px;
+            font-size: 18px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.3s;
+        }
+
+        .home-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        /* Utilities */
+        .hidden {
+            display: none !important;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .navbar {
+                padding: 15px 20px;
+            }
+
+            .nav-brand {
+                font-size: 24px;
+            }
+
+            .home-main {
+                padding: 20px;
+            }
+
+            .welcome-section h1 {
+                font-size: 36px;
+            }
+
+            .difficulty-cards {
+                flex-direction: column;
+                align-items: center;
+            }
+
+            .difficulty-card {
+                width: 100%;
+                max-width: 300px;
+            }
+
+            .quiz-container {
+                padding: 25px;
+            }
+
+            .ai-assistant {
+                width: 300px;
+                bottom: 15px;
+                right: 15px;
+            }
+
+            .performance-stats {
+                flex-direction: column;
+                text-align: center;
+            }
+            .final-quote {
+                display: block;
+                margin-top: 10px;
+                font-style: italic;
+                color: #ffd700;
+                font-size: 1.1em;
+            }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #1a1a2e;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 5px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, #764ba2, #667eea);
+        }
+    </style>
+</head>
+<body>
+<script>
+    // simple page management: show/hide sections
+    function showPage(id) {
+        document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+        const el = document.getElementById(id);
+        if (el) el.classList.add('active');
+    }
+
+    // handle login submit
+    document.addEventListener('DOMContentLoaded', () => {
+        const loginForm = document.getElementById('loginForm');
+        if (loginForm) {
+            loginForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                // demo credentials check
+                const u = document.getElementById('username').value;
+                const p = document.getElementById('password').value;
+                if (u === 'student' && p === 'password123') {
+                    showPage('homePage');
+                    // you can populate welcome name
+                    document.getElementById('welcomeName').textContent = u;
+                    document.getElementById('userName').textContent = u;
+                } else {
+                    alert('Invalid credentials');
+                }
+            });
+        }
+    });
+</script>
+    <!-- Login Page -->
+    <div id="loginPage" class="page active">
+        <div class="particles"></div>
+        <div class="login-body">
+            <div class="login-container">
+                <div class="login-card">
+                    <div class="logo">
+                        <i class="fas fa-graduation-cap"></i>
+                        <h1>EduQuiz</h1>
+                    </div>
+                    <p class="subtitle">AI-Powered Smart Learning Platform</p>
+                    <form id="loginForm">
+                        <div class="input-group">
+                            <i class="fas fa-user"></i>
+                            <input type="text" id="username" placeholder="Username" value="student" required>
+                        </div>
+                        <div class="input-group">
+                            <i class="fas fa-lock"></i>
+                            <input type="password" id="password" placeholder="Password" value="password123" required>
+                        </div>
+                        <button type="submit" class="login-btn">
+                            <span>Login to Dashboard</span>
+                            <i class="fas fa-arrow-right"></i>
+                        </button>
+                    </form>
+                    <div class="login-footer">
+                        <p>Demo credentials: student / password123</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Home Page -->
+    <div id="homePage" class="page">
+        <div class="particles"></div>
+        
+        <!-- Navigation -->
+        <nav class="navbar">
+            <div class="nav-brand">
+                <i class="fas fa-graduation-cap"></i>
+                <span>EduQuiz</span>
+            </div>
+            <div class="nav-items">
+                <div class="progress-icon" id="progressIcon">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Performance</span>
+                </div>
+                <div class="user-profile">
+                    <i class="fas fa-user-circle"></i>
+                    <span id="userName">Student</span>
+                </div>
+                <div class="logout-btn" id="logoutBtn" style="cursor:pointer; display:flex; align-items:center; gap:5px; color:#fff;">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Logout</span>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Performance Modal -->
+        <div id="performanceModal" class="modal full-screen-modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>Quiz Results</h2>
+                    <button id="homeBtn" class="home-btn" style="border:none;"><i class="fas fa-home"></i> Home</button>
+                </div>
+                <div class="performance-stats">
+                    <div class="stat-circle">
+                        <div class="circular-progress" id="scoreCircle">
+                            <div class="value-container" id="performanceValue">0/20</div>
+                        </div>
+                        <div style="text-align: center; margin-top: 20px; font-size: 18px; color: #667eea; font-weight: bold;">
+                            <span id="performancePercent">0%</span>
+                        </div>
+                    </div>
+                    <div class="stat-details">
+                        <div class="stat-item">
+                            <i class="fas fa-check-circle"></i>
+                            <span>Correct Answers: <span id="correctStat">0</span>/20</span>
+                        </div>
+                        <div class="stat-item">
+                            <i class="fas fa-times-circle" style="color: #ff6b6b;"></i>
+                            <span>Incorrect Answers: <span id="incorrectStat">0</span>/20</span>
+                        </div>
+                        <div class="stat-item">
+                            <i class="fas fa-trophy"></i>
+                            <span>Performance: <span id="performanceStat">Excellent</span></span>
+                        </div>
+                        <div class="stat-item">
+                            <i class="fas fa-comment-dots"></i>
+                            <span id="quoteText" class="final-quote">"Great job!"</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- User Details Modal -->
+        <div id="userModal" class="modal full-screen-modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>Student Details</h2>
+                    <span class="close">&times;</span>
+                </div>
+                <div class="modal-body user-details-body">
+                    <p><strong>Name:</strong> <span id="modalUserName">Student</span></p>
+                    <p><strong>Difficulty chosen:</strong> <span id="modalLevel">-</span></p>
+                    <p><strong>Last score:</strong> <span id="modalLastScore">-</span></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <main class="home-main">
+            <div class="welcome-section">
+                <h1>Welcome back, <span class="highlight" id="welcomeName">Student!</span></h1>
+                <p>Ready to expand your knowledge?</p>
+            </div>
+
+            <!-- Difficulty Selection -->
+            <div class="difficulty-section">
+                <h2>Choose Your Challenge Level</h2>
+                <div class="difficulty-cards">
+                    <div class="difficulty-card" data-level="easy">
+                        <i class="fas fa-seedling"></i>
+                        <h3>Easy</h3>
+                        <p>Perfect for beginners</p>
+                    </div>
+                    <div class="difficulty-card" data-level="medium">
+                        <i class="fas fa-tree"></i>
+                        <h3>Medium</h3>
+                        <p>Test your skills</p>
+                    </div>
+                    <div class="difficulty-card" data-level="hard">
+                        <i class="fas fa-mountain"></i>
+                        <h3>Hard</h3>
+                        <p>Master level challenge</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- File Upload Section (Initially Hidden) -->
+            <div id="uploadSection" class="upload-section hidden">
+                <h2>Upload Your Study Material</h2>
+                <div class="upload-area" id="uploadArea">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    <p>Drag & drop a PDF, image or PowerPoint file here or click to browse</p>
+                    <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg,.bmp,.gif,.pptx,.ppt" hidden>
+                    <button class="browse-btn" id="browseBtn">
+                        <i class="fas fa-folder-open"></i> Browse Files
+                    </button>
+                </div>
+                <div id="fileInfo" class="file-info hidden">
+                    <i class="fas fa-file-pdf"></i>
+                    <span id="fileName"></span>
+                    <button class="generate-quiz-btn" id="generateQuiz">
+                        Generate Quiz <i class="fas fa-robot"></i>
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Dashboard interactions
+        let chosenLevel = '';
+        let selectedFile = null;
+
+        // quiz variables (populated when file parsed)
+        let quizQuestions = [];
+        // configure pdf.js worker
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.9.179/pdf.worker.min.js';
+        }
+        let currentQuizIndex = 0;
+        let score = 0; // number of correct answers
+        let streak = 0;
+        let maxStreak = 0;
+        let correctAnswers = 0; // legacy, mirror of score
+
+        // utilities
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+        function createQuestionsFromSentences(sentences, count, difficulty) {
+            // apply simple difficulty filter: easy -> shorter sentences, hard -> longer ones
+            let pool = sentences.slice();
+            if (difficulty === 'easy') {
+                pool = pool.filter(s => s.length < 100);
+            } else if (difficulty === 'hard') {
+                pool = pool.filter(s => s.length > 100);
+            }
+            // fallback if filtering removed too much
+            if (pool.length < count) pool = sentences.slice();
+
+            const qs = [];
+            // collect a global list of candidate concept words for distractors
+            const allWords = sentences
+                .map(s => s.split(' ').filter(w => w.length > 3))
+                .flat();
+            while (qs.length < count && pool.length) {
+                const idx = Math.floor(Math.random() * pool.length);
+                const sent = pool.splice(idx, 1)[0].trim();
+                const words = sent.split(' ').filter(w => w.length > 3);
+                if (words.length === 0) continue;
+                const correctWord = words[Math.floor(Math.random() * words.length)];
+                // question now asks about the main concept in sentence
+                const qText = 'What is the main concept of the following statement?\n"' + sent + '"';
+                // build options: correct plus random other concept words
+                let options = [correctWord];
+                while (options.length < 4 && allWords.length) {
+                    const rw = allWords[Math.floor(Math.random() * allWords.length)];
+                    if (!options.includes(rw)) options.push(rw);
+                }
+                options = shuffle(options);
+                const hintTxt = 'Consider the overall idea expressed.';
+                const explanation = 'The sentence is about "' + correctWord + '".';
+                qs.push({ q: qText, options, correct: options.indexOf(correctWord), explanation, hint: hintTxt, concept: sent });
+            }
+            // if we didn't manage to fill count (rare), duplicate some questions to reach count
+            while (qs.length < count) {
+                const copy = qs[qs.length % qs.length] || { q:'(no question)', options:['','','',''], correct:0, explanation:'', hint:'', concept:'' };
+                qs.push(Object.assign({}, copy));
+            }
+            return qs;
+        }
+        function readPdfFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = function() {
+                    const typedarray = new Uint8Array(this.result);
+                    pdfjsLib.getDocument(typedarray).promise.then(pdf => {
+                        let pages = [];
+                        let loaded = 0;
+                        for (let i = 1; i <= pdf.numPages; i++) {
+                            pdf.getPage(i).then(page => {
+                                page.getTextContent().then(textContent => {
+                                    let pageText = textContent.items.map(item => item.str).join(' ');
+                                    pages[i - 1] = pageText;
+                                    loaded++;
+                                    if (loaded === pdf.numPages) {
+                                        resolve(pages.join(' '));
+                                    }
+                                }).catch(reject);
+                            }).catch(reject);
+                        }
+                    }).catch(reject);
+                };
+                reader.onerror = reject;
+                reader.readAsArrayBuffer(file);
+            });
+        }
+        
+        // read image using Tesseract OCR
+        function readImageFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = function() {
+                    Tesseract.recognize(this.result, 'eng', { logger: m => console.log(m) })
+                        .then(({ data: { text } }) => resolve(text))
+                        .catch(reject);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+        
+        // extract text from pptx (and ppt) by reading slide XML
+        function readPptFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = function() {
+                    const arrayBuffer = this.result;
+                    JSZip.loadAsync(arrayBuffer).then(zip => {
+                        const slideFiles = [];
+                        zip.forEach((relativePath, zipEntry) => {
+                            if (/ppt\/slides\/slide\d+\.xml$/.test(relativePath)) {
+                                slideFiles.push(zipEntry);
+                            }
+                        });
+                        if (!slideFiles.length) {
+                            resolve('');
+                            return;
+                        }
+                        const promises = slideFiles.map(entry => entry.async('text'));
+                        Promise.all(promises).then(contents => {
+                            let combined = '';
+                            contents.forEach(c => {
+                                const re = /<a:t>([^<]+)<\/a:t>/g;
+                                let m;
+                                while ((m = re.exec(c)) !== null) {
+                                    combined += m[1] + ' ';
+                                }
+                            });
+                            resolve(combined);
+                        }).catch(reject);
+                    }).catch(reject);
+                };
+                reader.onerror = reject;
+                reader.readAsArrayBuffer(file);
+            });
+        }
+        
+        // generic file-to-text wrapper
+        function readFileToText(file) {
+            const name = file.name.toLowerCase();
+            if (name.endsWith('.pdf')) return readPdfFile(file);
+            if (name.match(/\.(png|jpe?g|bmp|gif)$/)) return readImageFile(file);
+            if (name.endsWith('.pptx') || name.endsWith('.ppt')) return readPptFile(file);
+            return Promise.reject(new Error('Unsupported file type'));
+        }
+        
+        // simple motivators for AI assistant
+        const motivators = [
+            "Keep going, you're doing great!",
+            "You can do this!",
+            "Stay focused, almost there!",
+            "Believe in yourself!"
+        ];
+        function getMotivator() {
+            return motivators[Math.floor(Math.random() * motivators.length)];
+        }
+        const finalQuotes = [
+            "Excellent work! Every question is a step forward.",
+            "Great job! You're expanding your knowledge.",
+            "Well done! Keep the momentum going.",
+            "Fantastic effort! You're getting smarter each time."
+        ];
+        function getFinalQuote() {
+            return finalQuotes[Math.floor(Math.random() * finalQuotes.length)];
+        }
+
+        function loadQuizQuestion() {
+            const question = quizQuestions[currentQuizIndex];
+            // hide result icon each time we load a question; it only appears on last one after answering
+            const resultBtn = document.getElementById('resultBtn');
+            if (resultBtn) resultBtn.style.display = 'none';
+            if (!question) {
+                // quiz finished – compute stats and persist for later
+                const totalMarks = quizQuestions.length;
+                const marksObtained = score; // each correct gives one point
+                const percentage = totalMarks > 0 ? Math.round((marksObtained / totalMarks) * 100) : 0;
+                const incorrectAnswers = totalMarks - marksObtained;
+                correctAnswers = score; // keep legacy variable in sync
+                
+                // store in localStorage so dashboard progress icon can recall
+                try {
+                    localStorage.setItem('lastQuiz', JSON.stringify({ perc: percentage, correct: marksObtained, totalQ: totalMarks }));
+                } catch (e) {
+                    console.warn('failed to save last quiz', e);
+                }
+                
+                // Determine performance level
+                let performanceLevel = 'Needs Improvement';
+                if (percentage >= 90) performanceLevel = 'Outstanding';
+                else if (percentage >= 80) performanceLevel = 'Excellent';
+                else if (percentage >= 70) performanceLevel = 'Good';
+                else if (percentage >= 60) performanceLevel = 'Satisfactory';
+                else if (percentage >= 50) performanceLevel = 'Fair';
+                
+                // Update modal with results
+                document.getElementById('performanceValue').textContent = marksObtained + '/' + totalMarks;
+                document.getElementById('performancePercent').textContent = percentage + '%';
+                document.getElementById('correctStat').textContent = marksObtained;
+                document.getElementById('incorrectStat').textContent = incorrectAnswers;
+                document.getElementById('performanceStat').textContent = performanceLevel;
+                
+                // update circular progress graph by adjusting gradient degrees
+                const circle = document.querySelector('#scoreCircle .circular-progress');
+                if (circle) {
+                    circle.style.background = `conic-gradient(#667eea ${percentage * 3.6}deg, #2d2d4a 0deg)`;
+                }
+                const quoteEl = document.getElementById('quoteText');
+                if (quoteEl) quoteEl.textContent = getFinalQuote();
+                // hide next button since quiz is over (icon has already done its job)
+                const nextBtn = document.getElementById('nextBtn');
+                if (nextBtn) nextBtn.style.display = 'none';
+                if (resultBtn) resultBtn.style.display = 'none';
+                document.getElementById('performanceModal').style.display = 'block';
+                // reset to home after closing modal will happen via existing handlers
+                return;
+            }
+            document.getElementById('questionText').textContent = question.q;
+            document.getElementById('currentQuestion').textContent = currentQuizIndex + 1;
+            document.getElementById('totalQuestions').textContent = quizQuestions.length;
+            updateScoreDisplay();
+            const opts = document.getElementById('options');
+            opts.innerHTML = '';
+            question.options.forEach((opt, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.textContent = opt;
+                btn.onclick = () => answerQuestion(i, question.correct);
+                opts.appendChild(btn);
+            });
+            document.getElementById('feedback').style.display='none';
+            document.getElementById('hintBtn').onclick = () => {
+                document.getElementById('feedback').textContent = 'Hint: ' + question.hint;
+                document.getElementById('feedback').style.display='block';
+            };
+            // hide next button until an answer is chosen
+            document.getElementById('nextBtn').style.display = 'none';
+            updateProgressBar();
+
+            // reset AI assistant panel to initial greeting
+            const content = document.getElementById('assistantContent');
+            content.innerHTML = '<div class="assistant-message"><p><i class="fas fa-lightbulb"></i> Hi! I\'m your AI assistant. Need help with a question? Click the hint button!</p></div>';
+
+            // configure AI assistant click for hints/motivation
+            const assistant = document.getElementById('aiAssistant');
+            assistant.onclick = () => {
+                let msg = '🤖 ' + getMotivator();
+                if (question) {
+                    if (question.concept) {
+                        msg += '\nConcept: ' + question.concept;
+                    }
+                    if (question.hint) {
+                        msg += '\nHint: ' + question.hint;
+                    }
+                }
+                content.innerHTML = '<div class="assistant-message"><p>' + msg.replace(/\n/g, '<br>') + '</p></div>';
+            };
+        }
+        function answerQuestion(selected, correct) {
+            const isCorrect = selected === correct;
+            const btns = document.querySelectorAll('.option-btn');
+            btns.forEach((b,i)=>{
+                b.disabled = true;
+                if (i === correct) b.classList.add('correct');
+                if (i === selected && !isCorrect) b.classList.add('incorrect');
+            });
+            // show explanation including question text and correct answer
+            const feedback = document.getElementById('feedback');
+            const question = quizQuestions[currentQuizIndex];
+            let message = '';
+            if (question) {
+                message += 'Q: ' + question.q + '\n';
+            }
+            if (isCorrect) {
+                message += '✅ You chose correctly.';
+            } else {
+                message += '❌ That was incorrect.';
+                if (question) {
+                    message += ' Correct answer: ' + question.options[correct] + '.';
+                }
+            }
+            if (question && question.explanation) {
+                message += ' Explanation: ' + question.explanation;
+            }
+            feedback.textContent = message;
+            feedback.style.whiteSpace = 'pre-line';
+            feedback.style.display = 'block';
+            
+            if (isCorrect) { score++; correctAnswers = score; streak++; if (streak > maxStreak) maxStreak = streak; }
+            else { streak = 0; }
+            updateScoreDisplay();
+            // show next button instead of auto advancing
+            const nextBtn = document.getElementById('nextBtn');
+            nextBtn.style.display = 'inline-block';
+            nextBtn.onclick = () => {
+                currentQuizIndex++;
+                loadQuizQuestion();
+            };
+            // if this was the last question, show result icon as alternative trigger for score modal
+            const resultBtn = document.getElementById('resultBtn');
+            if (currentQuizIndex === quizQuestions.length - 1 && resultBtn) {
+                resultBtn.style.display = 'inline-block';
+                resultBtn.onclick = showResults;
+            }
+        }
+        function updateProgressBar(){
+            const perc = ((currentQuizIndex)/quizQuestions.length)*100;
+            document.getElementById('progressBar').style.width = perc + '%';
+        }
+        // update score label in header to show correct count out of total questions
+        function updateScoreDisplay() {
+            const el = document.getElementById('score');
+            if (!el) return;
+            const total = quizQuestions.length || 0;
+            el.textContent = score + '/' + total;
+        }
+        
+        // show results modal (duplicate of end-of-quiz branch)
+        function showResults() {
+            // Calculate percentage and marks
+            const totalMarks = quizQuestions.length;
+            const marksObtained = score;
+            const percentage = totalMarks > 0 ? Math.round((marksObtained / totalMarks) * 100) : 0;
+            const incorrectAnswers = totalMarks - marksObtained;
+            correctAnswers = score;
+            
+            // Update marks display (out of 20)
+            document.getElementById('performanceValue').textContent = marksObtained + '/' + totalMarks;
+            document.getElementById('performancePercent').textContent = percentage + '%';
+            document.getElementById('correctStat').textContent = marksObtained;
+            document.getElementById('incorrectStat').textContent = incorrectAnswers;
+            
+            // Determine performance level
+            let performanceLevel = 'Needs Improvement';
+            if (percentage >= 90) performanceLevel = 'Outstanding';
+            else if (percentage >= 80) performanceLevel = 'Excellent';
+            else if (percentage >= 70) performanceLevel = 'Good';
+            else if (percentage >= 60) performanceLevel = 'Satisfactory';
+            else if (percentage >= 50) performanceLevel = 'Fair';
+            document.getElementById('performanceStat').textContent = performanceLevel;
+            
+            // Update circular progress graph
+            const circle = document.querySelector('#scoreCircle .circular-progress');
+            if (circle) {
+                circle.style.background = `conic-gradient(#667eea ${percentage * 3.6}deg, #2d2d4a 0deg)`;
+            }
+            
+            // Update motivational quote
+            const quoteEl = document.getElementById('quoteText');
+            if (quoteEl) quoteEl.textContent = getFinalQuote();
+            
+            // Hide buttons and show results modal
+            const nextBtn = document.getElementById('nextBtn');
+            if (nextBtn) nextBtn.style.display = 'none';
+            const resultBtn = document.getElementById('resultBtn');
+            if (resultBtn) resultBtn.style.display = 'none';
+            document.getElementById('performanceModal').style.display = 'block';
+        }
+
+        // performance modal
+        const progressIcon = document.getElementById('progressIcon');
+        const performanceModal = document.getElementById('performanceModal');
+        const homeBtn = document.getElementById('homeBtn');
+        if (progressIcon) progressIcon.addEventListener('click', () => {
+            // when clicked, load last-quiz stats from storage if available
+            let stored = null;
+            try {
+                stored = JSON.parse(localStorage.getItem('lastQuiz'));
+            } catch (e) {
+                console.warn('could not parse lastQuiz', e);
+            }
+            if (stored && typeof stored.perc === 'number' && stored.correct !== undefined) {
+                const percentage = stored.perc;
+                const marksObtained = stored.correct;
+                const totalMarks = stored.totalQ;
+                const incorrectAnswers = totalMarks - marksObtained;
+                
+                // Determine performance level
+                let performanceLevel = 'Needs Improvement';
+                if (percentage >= 90) performanceLevel = 'Outstanding';
+                else if (percentage >= 80) performanceLevel = 'Excellent';
+                else if (percentage >= 70) performanceLevel = 'Good';
+                else if (percentage >= 60) performanceLevel = 'Satisfactory';
+                else if (percentage >= 50) performanceLevel = 'Fair';
+                
+                document.getElementById('performanceValue').textContent = marksObtained + '/' + totalMarks;
+                document.getElementById('performancePercent').textContent = percentage + '%';
+                document.getElementById('correctStat').textContent = marksObtained;
+                document.getElementById('incorrectStat').textContent = incorrectAnswers;
+                document.getElementById('performanceStat').textContent = performanceLevel;
+                
+                const circle = document.querySelector('#scoreCircle .circular-progress');
+                if (circle) {
+                    circle.style.background = `conic-gradient(#667eea ${percentage * 3.6}deg, #2d2d4a 0deg)`;
+                }
+                const quoteEl = document.getElementById('quoteText');
+                if (quoteEl) quoteEl.textContent = getFinalQuote();
+            } else {
+                // no previous data – show placeholder text and reset graph
+                document.getElementById('performanceValue').textContent = '0/20';
+                document.getElementById('performancePercent').textContent = '0%';
+                document.getElementById('correctStat').textContent = '0';
+                document.getElementById('incorrectStat').textContent = '20';
+                document.getElementById('performanceStat').textContent = 'No quiz taken yet';
+                const circle = document.querySelector('#scoreCircle .circular-progress');
+                if (circle) {
+                    circle.style.background = 'conic-gradient(#2d2d4a 360deg)';
+                }
+                const quoteEl = document.getElementById('quoteText');
+                if (quoteEl) quoteEl.textContent = 'Complete a quiz to see results!';
+            }
+            performanceModal.style.display = 'block';
+        });
+        
+        // Home button in performance modal
+        if (homeBtn) {
+            homeBtn.addEventListener('click', () => {
+                performanceModal.style.display = 'none';
+                showPage('homePage');
+            });
+        }
+        
+        window.addEventListener('click', e => {
+            if (e.target === performanceModal) { performanceModal.style.display = 'none'; showPage('homePage'); }
+        });
+        
+        // user details modal behaviour
+        const userIcon = document.querySelector('.user-profile');
+        const userModal = document.getElementById('userModal');
+        const userModalClose = document.querySelector('#userModal .close');
+        if (userIcon) userIcon.addEventListener('click', () => {
+            document.getElementById('modalUserName').textContent = document.getElementById('userName').textContent;
+            document.getElementById('modalLevel').textContent = chosenLevel || '-';
+            let last = null;
+            try { last = JSON.parse(localStorage.getItem('lastQuiz')); } catch(e) {}
+            if (last && typeof last.perc === 'number') {
+                document.getElementById('modalLastScore').textContent = last.perc + '% (' + last.correct + '/' + last.totalQ + ')';
+            } else {
+                document.getElementById('modalLastScore').textContent = '-';
+            }
+            if (userModal) userModal.style.display = 'block';
+        });
+        if (userModalClose) userModalClose.addEventListener('click', () => {
+            if (userModal) userModal.style.display = 'none';
+        });
+        // logout behaviour
+        const logoutBtn = document.getElementById('logoutBtn');
+        if (logoutBtn) {
+            logoutBtn.addEventListener('click', () => {
+                // reset state
+                chosenLevel = '';
+                selectedFile = null;
+                quizQuestions = [];
+                currentQuizIndex = 0;
+                score = 0;
+                correctAnswers = 0;
+                document.getElementById('username').value = '';
+                document.getElementById('password').value = '';
+                document.getElementById('userName').textContent = 'Student';
+                // clear upload UI
+                const uploadSectionEl = document.getElementById('uploadSection');
+                const fileInfoEl = document.getElementById('fileInfo');
+                if (uploadSectionEl) uploadSectionEl.classList.add('hidden');
+                if (fileInfoEl) fileInfoEl.classList.add('hidden');
+                const fileNameSpan = document.getElementById('fileName');
+                if (fileNameSpan) fileNameSpan.textContent = '';
+                // hide any open modal
+                if (performanceModal) performanceModal.style.display = 'none';
+                if (userModal) userModal.style.display = 'none';
+                showPage('loginPage');
+            });
+        }
+        window.addEventListener('click', e => {
+            if (e.target === userModal) userModal.style.display = 'none';
+        });
+
+        // difficulty selection
+        document.querySelectorAll('.difficulty-card').forEach(card => {
+            card.addEventListener('click', () => {
+                document.querySelectorAll('.difficulty-card').forEach(c => c.classList.remove('selected'));
+                card.classList.add('selected');
+                chosenLevel = card.getAttribute('data-level');
+                document.getElementById('uploadSection').classList.remove('hidden');
+            });
+        });
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileNameSpan = document.getElementById('fileName');
+        const generateBtn = document.getElementById('generateQuiz');
+        const browseBtn = document.getElementById('browseBtn');
+
+        browseBtn.addEventListener('click', () => fileInput.click());
+        uploadArea.addEventListener('click', () => fileInput.click());
+        uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+        uploadArea.addEventListener('dragleave', e => { e.preventDefault(); uploadArea.classList.remove('dragover'); });
+        uploadArea.addEventListener('drop', e => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            if (e.dataTransfer.files.length) {
+                fileInput.files = e.dataTransfer.files;
+                handleFile(fileInput.files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', function() {
+            if (this.files && this.files[0]) handleFile(this.files[0]);
+        });
+
+        function handleFile(file) {
+            selectedFile = file;
+            fileNameSpan.textContent = file.name;
+            fileInfo.classList.remove('hidden');
+        }
+
+        generateBtn.addEventListener('click', () => {
+            if (!chosenLevel) { alert('Select a difficulty first'); return; }
+            if (!selectedFile) { alert('Please choose a file'); return; }
+            // read selected file (could be PDF, image or PPT) and generate questions
+            readFileToText(selectedFile).then(text => {
+                const sentences = text.match(/[^\.\!?]+[\.\!?]+/g) || [text];
+                // always generate 20 questions regardless of level, filtering by difficulty
+                let count = 20;
+                quizQuestions = createQuestionsFromSentences(sentences, count, chosenLevel);
+                currentQuizIndex = 0;
+                score = 0; streak = 0; maxStreak = 0; correctAnswers = 0;
+                updateScoreDisplay();
+                document.getElementById('powerUps').textContent = 0;
+                loadQuizQuestion();
+                showPage('quizPage');
+            }).catch(err => {
+                console.error(err);
+                alert('Failed to read file: ' + err.message + '\nSupported types: pdf, image (png/jpg/gif/bmp), ppt/pptx');
+            });
+        });
+    </script>
+
+    <!-- Quiz Page -->
+    <div id="quizPage" class="page">
+        <div class="particles"></div>
+
+        <!-- AI Assistant -->
+        <div class="ai-assistant" id="aiAssistant">
+            <div class="assistant-header">
+                <i class="fas fa-robot"></i>
+                <h3>AI Learning Assistant</h3>
+                <button class="minimize-btn" id="minimizeAssistant">−</button>
+            </div>
+            <div class="assistant-content" id="assistantContent">
+                <div class="assistant-message">
+                    <p><i class="fas fa-lightbulb"></i> Hi! I'm your AI assistant. Need help with a question? Click the hint button!</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quiz Container -->
+        <main class="quiz-main">
+            <div class="quiz-header">
+                <div class="quiz-progress">
+                    <div class="progress-bar" id="progressBar" style="width: 5%"></div>
+                </div>
+                <div class="quiz-stats">
+                    <div class="score-display">
+                        <i class="fas fa-star"></i>
+                        <span id="score">0/20</span>
+                    </div>
+                    <div class="question-counter">
+                        Question <span id="currentQuestion">1</span>/<span id="totalQuestions">20</span>
+                    </div>
+                    <div class="power-ups">
+                        <i class="fas fa-bolt"></i>
+                        <span id="powerUps">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- question area -->
+            <div class="question-card" id="questionCard">
+                <div class="question-text" id="questionText">Loading question...</div>
+                <button id="hintBtn" class="btn btn-secondary hint-button" style="margin-top:5px;"><i class="fas fa-lightbulb"></i> Hint</button>
+                <div class="options" id="options"></div>
+                <div id="feedback" class="ai-buddy" style="display:none; margin-top:20px;"></div>
+                <button id="nextBtn" class="btn btn-primary" style="display:none; margin-top:20px;"><i class="fas fa-arrow-right"></i> Next</button>
+                <button id="resultBtn" class="btn btn-secondary" style="display:none; margin-top:20px; margin-left:10px; padding: 10px 15px;"><i class="fas fa-chart-pie"></i> Results</button>
+            </div>
+        </main>
+    </div> <!-- end quizPage -->
+</body>
+</html>
